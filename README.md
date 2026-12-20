@@ -54,6 +54,8 @@ The test suite uses Node’s test runner, mocked storage and local Socket.IO con
 
 Run `npm run build` at the repository root and `npm start --prefix backend` with `NODE_ENV=production`. Express serves the frontend, API and Socket.IO from the same origin. Set the database, JWT and Cloudinary variables on the server. Use HTTPS for production cookies.
 
-The existing [Render service](https://fullstack-chat-app-n5v6.onrender.com) tracks `main`. Pushing to that branch can publish the changes. Deploy the frontend and backend together because the chat list, unread status and socket authentication share a common API.
+The [production service](https://fullstack-chat-app-n5v6.onrender.com) uses Render's **On Commit** setting to build and deploy the frontend and backend together on pushes to `main`. The Render GitHub App needs access to `LokeshDevel/fullstack-chat-app` to receive push events.
+
+To verify a release, compare the commit shown in Render's **Deploys** tab with the commit on GitHub's `main` branch. Wait for **Live**, then open the app. If no deploy appears, check the repository's **Settings → GitHub Apps** for Render and confirm the service still tracks `main`.
 
 Unread counts begin with messages created by this version. Older messages remain visible in history. Conversation search operates on the loaded thread, and live presence uses a single server process.
