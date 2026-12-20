@@ -28,10 +28,13 @@ test("photo limit accounts for base64 expansion", () => {
   assert.equal(validPhoto("data:image/svg+xml;base64,abc"), false);
 });
 
-test("profile updates exclude password and trim the name", async t => {
-  t.mock.method(User, "findByIdAndUpdate", async (_id, changes) => ({ _id, ...changes, password: "private" }));
+test("profile updates request the saved document, trim the name and exclude the password", async t => {
+  const update = t.mock.method(User, "findByIdAndUpdate", async (_id, changes) => ({ _id, ...changes, password: "private" }));
   const res = response();
   await updateProfile({ user: { _id: "me" }, body: { fullName: "  Jaime  " } }, res);
+  const options = update.mock.calls[0].arguments[2];
+  assert.equal(options.returnDocument, "after");
+  assert.equal("new" in options, false);
   assert.equal(res.body.fullName, "Jaime");
   assert.equal("password" in res.body, false);
 });

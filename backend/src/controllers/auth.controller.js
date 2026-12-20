@@ -61,7 +61,7 @@ export const updateProfile = async (req, res) => {
     changes.profilePic = (await cloudinary.uploader.upload(profilePic)).secure_url;
   }
   if (!Object.keys(changes).length) return res.status(400).json({ message: "No changes to save." });
-  const updated = await User.findByIdAndUpdate(req.user._id, changes, { new: true });
+  const updated = await User.findByIdAndUpdate(req.user._id, changes, { returnDocument: "after" });
   res.json(profile(updated));
 };
 
