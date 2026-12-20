@@ -1,87 +1,70 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { RefreshCw, Search, X } from "lucide-react";
 import { useChatStore } from "../store/useChatStore";
 import { useAuthStore } from "../store/useAuthStore";
-import SidebarSkeleton from "./skeletons/SidebarSkeleton";
-import { Users } from "lucide-react";
+import { formatMessageTime, dayLabel } from "../lib/utils";
+import Avatar from "./Avatar";
 
-const Sidebar = () => {
-  const { getUsers, users, selectedUser, setSelectedUser, isUsersLoading } = useChatStore();
-
-  const { onlineUsers } = useAuthStore();
-  const [showOnlineOnly, setShowOnlineOnly] = useState(false);
-
-  useEffect(() => {
-    getUsers();
-  }, [getUsers]);
-
-  const filteredUsers = showOnlineOnly
-    ? users.filter((user) => onlineUsers.includes(user._id))
-    : users;
-
-  if (isUsersLoading) return <SidebarSkeleton />;
+export default function Sidebar() {
+  const { users, selectedId, select, loadUsers, loadingUsers, usersError, drafts } = useChatStore();
+  const { onlineUsers, authUser, demo } = useAuthStore();
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("All");
+  const filtered = users.filter(user => {
+    if (filter === "Online" && !onlineUsers.includes(user._id)) return false;
+    if (filter === "Unread" && !user.unread) return false;
+    return user.fullName.toLowerCase().includes(query.trim().toLowerCase());
+  });
 
   return (
-    <aside className="h-full w-20 lg:w-72 border-r border-base-300 flex flex-col transition-all duration-200">
-      <div className="border-b border-base-300 w-full p-5">
-        <div className="flex items-center gap-2">
-          <Users className="size-6" />
-          <span className="font-medium hidden lg:block">Contacts</span>
+    <aside className="sidebar">
+      <div className="tools">
+        <div className="row">
+          <h1>Messages</h1>
+          {!demo && <button className="icon" onClick={() => loadUsers()} aria-label="Refresh contacts"
+            title="Refresh contacts"><RefreshCw className={loadingUsers ? "spin" : ""} /></button>}
         </div>
-        {/* TODO: Online filter toggle */}
-        <div className="mt-3 hidden lg:flex items-center gap-2">
-          <label className="cursor-pointer flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={showOnlineOnly}
-              onChange={(e) => setShowOnlineOnly(e.target.checked)}
-              className="checkbox checkbox-sm"
-            />
-            <span className="text-sm">Show online only</span>
-          </label>
-          <span className="text-xs text-zinc-500">({onlineUsers.length - 1} online)</span>
+        <div className="field search">
+          <Search /><input aria-label="Search people" placeholder="Search people" value={query}
+            onChange={event => setQuery(event.target.value)} />
+          {query && <button className="icon" onClick={() => setQuery("")} aria-label="Clear search"><X /></button>}
+        </div>
+        <div className="filters">
+          {["All", "Unread", "Online"].map(item =>
+            <button key={item} aria-pressed={filter === item} onClick={() => setFilter(item)}>{item}</button>)}
         </div>
       </div>
-
-      <div className="overflow-y-auto w-full py-3">
-        {filteredUsers.map((user) => (
-          <button
-            key={user._id}
-            onClick={() => setSelectedUser(user)}
-            className={`
-              w-full p-3 flex items-center gap-3
-              hover:bg-base-300 transition-colors
-              ${selectedUser?._id === user._id ? "bg-base-300 ring-1 ring-base-300" : ""}
-            `}
-          >
-            <div className="relative mx-auto lg:mx-0">
-              <img
-                src={user.profilePic || "/avatar.png"}
-                alt={user.name}
-                className="size-12 object-cover rounded-full"
-              />
-              {onlineUsers.includes(user._id) && (
-                <span
-                  className="absolute bottom-0 right-0 size-3 bg-green-500 
-                  rounded-full ring-2 ring-zinc-900"
-                />
-              )}
-            </div>
-
-            {/* User info - only visible on larger screens */}
-            <div className="hidden lg:block text-left min-w-0">
-              <div className="font-medium truncate">{user.fullName}</div>
-              <div className="text-sm text-zinc-400">
-                {onlineUsers.includes(user._id) ? "Online" : "Offline"}
-              </div>
-            </div>
-          </button>
-        ))}
-
-        {filteredUsers.length === 0 && (
-          <div className="text-center text-zinc-500 py-4">No online users</div>
-        )}
+      <div className="people" aria-label="Contacts">
+        {loadingUsers ? <p role="status">Loading people…</p> :
+          usersError ? <p role="alert">{usersError} <button onClick={() => loadUsers()}>Retry</button></p> :
+          !filtered.length && <p>{query ? "No matching people" : filter === "All" ? "No other accounts yet." :
+            filter === "Unread" ? "You’re all caught up." : "Nobody is online right now."}</p>}
+        {filtered.map(user => {
+          const { _id: id, lastMessage: last, unread } = user;
+          const online = onlineUsers.includes(id);
+          const draft = drafts[id];
+          const preview = last ? (last.senderId === authUser._id ? "You: " : "") + (last.text || "Photo")
+            : online ? "Online" : "Start a conversation";
+          return (
+            <button key={id} className="person" aria-current={selectedId === id}
+              onClick={() => select(id)}>
+              <Avatar user={user} online={online} size={48} />
+              <span className="person-info">
+                <span className="row">
+                  <strong>{user.fullName}</strong>
+                  {last && <time>{dayLabel(last.createdAt) === "Today" ? formatMessageTime(last.createdAt)
+                    : new Date(last.createdAt).toLocaleDateString([], { month: "short", day: "numeric" })}</time>}
+                </span>
+                <span className="row">
+                  <span className="preview">{draft?.text || draft?.image
+                    ? <><b>Draft</b> {draft.text || "Photo"}</> : preview}</span>
+                  {!!unread && <span className="badge" aria-label={unread + " unread"}>{unread}</span>}
+                </span>
+              </span>
+            </button>
+          );
+        })}
       </div>
     </aside>
   );
-};
-export default Sidebar;
+}

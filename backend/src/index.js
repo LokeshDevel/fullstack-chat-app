@@ -18,8 +18,9 @@ dotenv.config();
 const PORT = process.env.PORT || 5001;
 const __dirname = path.resolve();
 
-app.use(express.json({ limit: "10mb" })); // Increase limit
-app.use(express.urlencoded({ limit: "10mb", extended: true })); 
+// A 10 MB image expands to about 13.34 MB in a base64 JSON request.
+app.use(express.json({ limit: "14mb" }));
+app.use(express.urlencoded({ limit: "14mb", extended: true }));
 app.use(cookieParser());
 app.use(cors({
     origin: "http://localhost:5173",
@@ -29,6 +30,14 @@ app.use(cors({
 
 app.use("/api/auth", authRoutes);
 app.use("/api/messages", messageRoutes);
+
+app.use("/api", (err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    if (err.status === 413) return res.status(413).json({ message: "Choose an image up to 10 MB." });
+    if (err.status === 400) return res.status(400).json({ message: "Invalid request." });
+    console.error("API request failed", req.method, req.path, err.name);
+    res.status(500).json({ message: "Something went wrong. Please try again." });
+});
 
 if(process.env.NODE_ENV==="production"){
     app.use(express.static(path.join(__dirname, "../frontend/dist")));
@@ -41,7 +50,7 @@ if(process.env.NODE_ENV==="production"){
 }
 
 server.listen(PORT, () => {
-    console.log("server is running on port PORT:"+PORT);
+    console.log("Server listening on port " + PORT);
 
     connectDB();
 });

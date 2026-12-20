@@ -1,37 +1,42 @@
 import { Server } from "socket.io";
-import http from "http";
+import http from "node:http";
 import express from "express";
+import cookieParser from "cookie-parser";
+import jwt from "jsonwebtoken";
 
 const app = express();
 const server = http.createServer(app);
+const io = new Server(server);
+const online = new Map();
 
-const io = new Server(server, {
-    cors: {
-        origin: ["http://localhost:5173"]
-    },
+io.engine.use(cookieParser());
+io.use((socket, next) => {
+  try {
+    const session = jwt.verify(socket.request.cookies.jwt, process.env.JWT_SECRET);
+    socket.data.userId = session.userId;
+    socket.data.expires = session.exp * 1000;
+    next();
+  } catch {
+    next(new Error("Session expired"));
+  }
 });
 
-export function getReceiverSocketId(userId){
-    return userSocketMap[userId];
-};
+io.on("connection", socket => {
+  const { userId, expires } = socket.data;
+  const timer = setTimeout(() => socket.disconnect(true), expires - Date.now());
+  socket.join(userId);
+  online.set(userId, (online.get(userId) || 0) + 1);
+  io.emit("getOnlineUsers", [...online.keys()]);
 
-const userSocketMap = {};
+  socket.on("disconnect", () => {
+    clearTimeout(timer);
+    if (online.get(userId) > 1) {
+      online.set(userId, online.get(userId) - 1);
+    } else {
+      online.delete(userId);
+      io.emit("getOnlineUsers", [...online.keys()]);
+    }
+  });
+});
 
- io.on("connection", (socket) => {
-    console.log("A user is connected ",socket.id);
-
-    const userId = socket.handshake.query.userId
-    if(userId) userSocketMap[userId] = socket.id
-
-    io.emit("getOnlineUsers",Object.keys(userSocketMap));
-
-    socket.on("disconnect",() => {
-        console.log("User is disconnected", socket.id);
-        delete userSocketMap[userId];
-        io.emit("getOnlineUsers",Object.keys(userSocketMap));
-    });
- });
-
-
-
-export {io, app, server};
+export { io, app, server };

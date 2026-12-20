@@ -1,24 +1,36 @@
+import { useEffect } from "react";
 import { useChatStore } from "../store/useChatStore";
-
+import { useAuthStore } from "../store/useAuthStore";
 import Sidebar from "../components/Sidebar";
-import NoChatSelected from "../components/NoChatSelected";
 import ChatContainer from "../components/ChatContainer";
+import "./chat.css";
 
-const HomePage = () => {
-  const { selectedUser } = useChatStore();
-
+export default function HomePage() {
+  const { users, selectedId, setInboxVisible } = useChatStore();
+  const { demo, connected } = useAuthStore();
+  const selected = users.find(user => user._id === selectedId);
+  useEffect(() => {
+    const sync = () => setInboxVisible(!document.hidden);
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      document.removeEventListener("visibilitychange", sync);
+      setInboxVisible(false);
+    };
+  }, [setInboxVisible]);
   return (
-    <div className="h-screen bg-base-200">
-      <div className="flex items-center justify-center pt-20 px-4">
-        <div className="bg-base-100 rounded-lg shadow-cl w-full max-w-6xl h-[calc(100vh-8rem)]">
-          <div className="flex h-full rounded-lg overflow-hidden">
-            <Sidebar />
-
-            {!selectedUser ? <NoChatSelected /> : <ChatContainer />}
-          </div>
-        </div>
+    <main className={"workspace" + (selected ? " open" : "")}>
+      {demo ? <p className="notice">Sample chats only. Your changes disappear when you exit or refresh.</p> :
+        !connected && <p className="notice" role="status">Reconnecting to live chat…</p>}
+      <div className="inbox">
+        <Sidebar />
+        {selected ? <ChatContainer key={selectedId} user={selected} /> :
+          <div className="blank">
+            <img src="/chatty.webp" alt="" />
+            <h2>Your conversations</h2>
+            <p>Choose someone from the list to start chatting.</p>
+          </div>}
       </div>
-    </div>
+    </main>
   );
-};
-export default HomePage;
+}

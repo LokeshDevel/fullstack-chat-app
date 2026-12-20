@@ -1,6 +1,7 @@
-import axios from 'axios';
+import axios from "axios";
 
-export const axiosInstance = axios.create({
-  baseURL: import.meta.env.MODE === "development" ? "http://localhost:5001/api" : "/api",
-  withCredentials: true,
-});
+export const axiosInstance = axios.create({ baseURL: "/api", timeout: 60000 });
+
+export function errorMessage(error) {
+  return error.response?.data?.message || "Couldn’t reach Chatty. Check your connection and try again.";
+}
